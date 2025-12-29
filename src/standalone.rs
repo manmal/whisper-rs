@@ -128,3 +128,14 @@ impl Default for SystemInfo {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_system_info() {
+        // Just verify we can get system info without panicking
+        let _info = SystemInfo::default();
+    }
+}
