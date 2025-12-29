@@ -14,6 +14,7 @@ pub struct WhisperInnerContext {
 
 impl WhisperInnerContext {
     /// Create a new WhisperContext from a file, with parameters.
+    /// This version does NOT create a default state.
     ///
     /// # Arguments
     /// * path: The path to the model file.
@@ -42,7 +43,38 @@ impl WhisperInnerContext {
         }
     }
 
+    /// Create a new WhisperContext from a file, with parameters and default state.
+    /// This version DOES create a default state, which is required for `full_parallel()`.
+    ///
+    /// # Arguments
+    /// * path: The path to the model file.
+    /// * parameters: A parameter struct containing the parameters to use.
+    ///
+    /// # Returns
+    /// Ok(Self) on success, Err(WhisperError) on failure.
+    ///
+    /// # C++ equivalent
+    /// `struct whisper_context * whisper_init_from_file_with_params(const char * path_model, struct whisper_context_params params);`
+    pub fn new_with_params_and_state(
+        path: &str,
+        parameters: WhisperContextParameters,
+    ) -> Result<Self, WhisperError> {
+        let path_cstr = CString::new(path)?;
+        let ctx = unsafe {
+            whisper_rs_sys::whisper_init_from_file_with_params(
+                path_cstr.as_ptr(),
+                parameters.to_c_struct(),
+            )
+        };
+        if ctx.is_null() {
+            Err(WhisperError::InitError)
+        } else {
+            Ok(Self { ctx })
+        }
+    }
+
     /// Create a new WhisperContext from a buffer.
+    /// This version does NOT create a default state.
     ///
     /// # Arguments
     /// * buffer: The buffer containing the model.
@@ -58,6 +90,35 @@ impl WhisperInnerContext {
     ) -> Result<Self, WhisperError> {
         let ctx = unsafe {
             whisper_rs_sys::whisper_init_from_buffer_with_params_no_state(
+                buffer.as_ptr() as _,
+                buffer.len(),
+                parameters.to_c_struct(),
+            )
+        };
+        if ctx.is_null() {
+            Err(WhisperError::InitError)
+        } else {
+            Ok(Self { ctx })
+        }
+    }
+
+    /// Create a new WhisperContext from a buffer, with default state.
+    /// This version DOES create a default state, which is required for `full_parallel()`.
+    ///
+    /// # Arguments
+    /// * buffer: The buffer containing the model.
+    ///
+    /// # Returns
+    /// Ok(Self) on success, Err(WhisperError) on failure.
+    ///
+    /// # C++ equivalent
+    /// `struct whisper_context * whisper_init_from_buffer_with_params(void * buffer, size_t buffer_size, struct whisper_context_params params);`
+    pub fn new_from_buffer_with_params_and_state(
+        buffer: &[u8],
+        parameters: WhisperContextParameters,
+    ) -> Result<Self, WhisperError> {
+        let ctx = unsafe {
+            whisper_rs_sys::whisper_init_from_buffer_with_params(
                 buffer.as_ptr() as _,
                 buffer.len(),
                 parameters.to_c_struct(),
@@ -667,7 +728,7 @@ mod test_with_tiny_model {
 
     #[test]
     fn test_tokenize_round_trip() {
-        let ctx = WhisperInnerContext::new(MODEL_PATH).expect("Download the ggml-tiny.en model using 'sys/whisper.cpp/models/download-ggml-model.sh tiny.en'");
+        let ctx = WhisperInnerContext::new_with_params(MODEL_PATH, WhisperContextParameters::default()).expect("Download the ggml-tiny.en model using 'sys/whisper.cpp/models/download-ggml-model.sh tiny.en'");
         let text_in = " And so my fellow Americans, ask not what your country can do for you, ask what you can do for your country.";
         let tokens = ctx.tokenize(text_in, 1024).unwrap();
         let text_out = tokens

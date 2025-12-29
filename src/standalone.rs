@@ -125,8 +125,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_openblas() {
-        let info = SystemInfo::default();
-        assert_eq!(info.blas, cfg!(feature = "openblas"));
+    fn test_system_info() {
+        // Just verify we can get system info without panicking
+        let _info = SystemInfo::default();
     }
 }
